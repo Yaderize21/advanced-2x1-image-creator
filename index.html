@@ -1,0 +1,600 @@
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Advanced 2x1 Image Creator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root {
+    --primary-color: #00ffff;
+    --secondary-color: #ff00ff;
+    --background-color: #0a0a1a;
+    --text-color: #ffffff;
+    --box-shadow: 0 0 15px rgba(0, 255, 255, 0.5);
+  }
+  body {
+    font-family: 'Roboto', Arial, sans-serif;
+    background-color: var(--background-color);
+    color: var(--text-color);
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background-image: 
+      radial-gradient(circle at 10% 20%, rgba(0, 255, 255, 0.1) 0%, rgba(0, 255, 255, 0) 40%),
+      radial-gradient(circle at 90% 80%, rgba(255, 0, 255, 0.1) 0%, rgba(255, 0, 255, 0) 40%);
+    background-attachment: fixed;
+    animation: fadeIn 0.5s ease-out;
+    overflow-y: auto;
+  }
+  .container {
+    max-width: 100%;
+    padding: 20px;
+  }
+  .main-content {
+    display: flex;
+    gap: 20px;
+    margin-bottom: 30px;
+  }
+  .image-containers {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .image-editor {
+    background-color: rgba(255, 255, 255, 0.1);
+    padding: 20px;
+    border-radius: 10px;
+  }
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 15px;
+    margin-bottom: 30px;
+  }
+  h1 {
+    text-align: center;
+    color: var(--primary-color);
+    margin-bottom: 30px;
+    text-shadow: 0 0 10px var(--primary-color);
+  }
+  .image-box {
+    width: 100%;
+    aspect-ratio: 1/1;
+    border: 2px dashed var(--primary-color);
+    border-radius: 10px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+    overflow: hidden;
+    transition: all 0.3s ease;
+    background-color: rgba(0, 255, 255, 0.1);
+    position: relative;
+  }
+  .image-box::before {
+    content: '';
+    position: absolute;
+    top: -100%;
+    left: -100%;
+    width: 300%;
+    height: 300%;
+    background: linear-gradient(
+      to bottom right,
+      rgba(255, 255, 255, 0) 0%,
+      rgba(255, 255, 255, 0.2) 50%,
+      rgba(255, 255, 255, 0) 100%
+    );
+    transform: rotate(-45deg);
+    animation: lightReflection 8s infinite linear;
+    z-index: 1;
+  }
+  .image-box:hover {
+    border-color: var(--secondary-color);
+    box-shadow: 0 0 15px var(--secondary-color);
+    transform: scale(1.02);
+  }
+  .image-box img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    position: relative;
+    z-index: 2;
+  }
+  input[type="text"], input[type="number"], select {
+    width: 100%;
+    padding: 10px;
+    margin-bottom: 10px;
+    border: none;
+    border-radius: 5px;
+    background-color: rgba(255, 255, 255, 0.1);
+    color: var(--text-color);
+  }
+  button {
+    width: 100%;
+    padding: 12px;
+    border: none;
+    border-radius: 5px;
+    background-color: var(--primary-color);
+    color: var(--background-color);
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.3s ease;
+  }
+  button:hover {
+    background-color: var(--secondary-color);
+  }
+  #result {
+    width: 100%;
+    height: 80vh;
+    border: 1px solid var(--primary-color);
+    border-radius: 10px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+    background-color: rgba(255, 255, 255, 0.1);
+    padding: 20px;
+    box-sizing: border-box;
+    position: relative;
+  }
+  #result img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+  }
+  .download-button {
+    display: none;
+  }
+  .share-buttons {
+    position: absolute;
+    right: 20px;
+    top: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    z-index: 100;
+  }
+  .share-button {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 20px;
+    color: white;
+    text-decoration: none;
+    transition: all 0.3s ease;
+    cursor: pointer;
+  }
+  .share-button:hover {
+    transform: scale(1.1);
+  }
+  .facebook { background-color: #3b5998; }
+  .instagram { background: linear-gradient(45deg, #405DE6, #5851DB, #833AB4, #C13584, #E1306C, #FD1D1D); }
+  .whatsapp { background-color: #25D366; }
+  .tiktok { background-color: #000000; }
+  @media print {
+    body * {
+      visibility: hidden;
+    }
+    #result, #result * {
+      visibility: visible;
+    }
+    #result {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+    }
+  }
+  @media (max-width: 768px) {
+    .main-content {
+      flex-direction: column;
+    }
+    .controls {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  @media (max-width: 480px) {
+    .controls {
+      grid-template-columns: 1fr;
+    }
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes lightReflection {
+    0% {
+      transform: rotate(-45deg) translateY(-100%);
+    }
+    100% {
+      transform: rotate(-45deg) translateY(100%);
+    }
+  }
+  .led-text {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    font-size: 16px;
+    font-family: 'Courier New', monospace;
+    text-shadow: 
+      0 0 5px #fff,
+      0 0 10px #fff,
+      0 0 15px #00ff00,
+      0 0 20px #00ff00,
+      0 0 25px #00ff00;
+    animation: ledGlow 1.5s ease-in-out infinite alternate;
+    z-index: 1000;
+  }
+  @keyframes ledGlow {
+    from {
+      text-shadow: 
+        0 0 5px #fff,
+        0 0 10px #fff,
+        0 0 15px #00ff00,
+        0 0 20px #00ff00,
+        0 0 25px #00ff00;
+    }
+    to {
+      text-shadow: 
+        0 0 7px #fff,
+        0 0 12px #fff,
+        0 0 20px #00ff00,
+        0 0 25px #00ff00,
+        0 0 30px #00ff00;
+    }
+  }
+</style>
+</head>
+<body>
+  <div class="container">
+    <div class="led-text">Created by Yader Antón</div>
+    <h1>Advanced 2x1 Image Creator</h1>
+    <div class="main-content">
+      <div class="image-containers">
+        <div class="image-box" id="image1" onclick="selectImage(1)" ondrop="dropHandler(event, 1)" ondragover="dragOverHandler(event)">
+          <span>Select or Drag Image 1</span>
+        </div>
+        <div class="image-editor">
+          <input type="text" class="text-input" placeholder="Text for Image 1">
+          <select class="font-select">
+            <option value="Arial">Arial</option>
+            <option value="Verdana">Verdana</option>
+            <option value="Times New Roman">Times New Roman</option>
+          </select>
+          <input type="color" class="color-picker" value="#000000">
+          <input type="number" class="font-size" value="50" min="1" max="100">
+        </div>
+      </div>
+      <div class="image-containers">
+        <div class="image-box" id="image2" onclick="selectImage(2)" ondrop="dropHandler(event, 2)" ondragover="dragOverHandler(event)">
+          <span>Select or Drag Image 2</span>
+        </div>
+        <div class="image-editor">
+          <input type="text" class="text-input" placeholder="Text for Image 2">
+          <select class="font-select">
+            <option value="Arial">Arial</option>
+            <option value="Verdana">Verdana</option>
+            <option value="Times New Roman">Times New Roman</option>
+          </select>
+          <input type="color" class="color-picker" value="#000000">
+          <input type="number" class="font-size" value="50" min="1" max="100">
+        </div>
+      </div>
+    </div>
+    <div class="controls">
+      <button onclick="setOrientation('horizontal')">Horizontal</button>
+      <button onclick="setOrientation('vertical')">Vertical</button>
+      <select id="paperSize">
+        <option value="letter">Letter</option>
+        <option value="a4">A4</option>
+      </select>
+      <button onclick="combineImages()">Combine</button>
+      <button onclick="downloadImage('png')" class="download-button">Download PNG</button>
+      <button onclick="downloadImage('jpg')" class="download-button">Download JPG</button>
+      <button onclick="downloadPDF()" class="download-button">Download PDF</button>
+      <button id="toggleLineButton" onclick="toggleBlueLine()">Show/Hide Blue Line</button>
+      <button onclick="resetImages()">Reset</button>
+    </div>
+    <div id="result">
+      <img src="" alt="Generated 2-in-1 image" style="display: none;">
+      <div class="share-buttons">
+        <a href="#" onclick="shareImage('facebook')" class="share-button facebook">f</a>
+        <a href="#" onclick="shareImage('instagram')" class="share-button instagram">i</a>
+        <a href="#" onclick="shareImage('whatsapp')" class="share-button whatsapp">w</a>
+        <a href="#" onclick="shareImage('tiktok')" class="share-button tiktok">t</a>
+      </div>
+    </div>
+  </div>
+  <script>
+    let selectedImages = [null, null];
+    let showBlueLine = false;
+    let orientation = 'horizontal';
+
+    function setOrientation(newOrientation) {
+      orientation = newOrientation;
+      combineImages();
+    }
+
+    function selectImage(index) {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = 'image/*';
+      input.onchange = e => {
+        handleImageSelection(e.target.files[0], index);
+      };
+      input.click();
+    }
+
+    function handleImageSelection(file, index) {
+      const reader = new FileReader();
+      reader.onload = event => {
+        const img = new Image();
+        img.onload = () => {
+          selectedImages[index - 1] = img;
+          const imageBox = document.getElementById(`image${index}`);
+          imageBox.innerHTML = '';
+          imageBox.appendChild(img);
+          img.style.width = '100%';
+          img.style.height = '100%';
+          img.style.objectFit = 'contain';
+          combineImages();
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function dragOverHandler(ev) {
+      ev.preventDefault();
+    }
+
+    function dropHandler(ev, index) {
+      ev.preventDefault();
+      if (ev.dataTransfer.items) {
+        const item = ev.dataTransfer.items[0];
+        if (item.kind === 'file') {
+          const file = item.getAsFile();
+          handleImageSelection(file, index);
+        }
+      }
+    }
+
+    function debounce(func, wait) {
+      let timeout;
+      return function executedFunction(...args) {
+        const later = () => {
+          clearTimeout(timeout);
+          func(...args);
+        };
+        clearTimeout(timeout);
+        timeout = setTimeout(later, wait);
+      };
+    }
+
+    const debouncedCombineImages = debounce(combineImages, 300);
+
+    function combineImages() {
+      const resultDiv = document.getElementById('result');
+      if (!selectedImages[0] || !selectedImages[1]) {
+        resultDiv.innerHTML = '<p>Please select both images first.</p>';
+        document.querySelectorAll('.download-button').forEach(btn => btn.style.display = 'none');
+        return;
+      }
+
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      const paperSize = document.getElementById('paperSize').value;
+
+      let width, height;
+      if (paperSize === 'letter') {
+        width = orientation === 'horizontal' ? 3300 : 2550;
+        height = orientation === 'horizontal' ? 2550 : 3300;
+      } else {
+        width = orientation === 'horizontal' ? 3508 : 2480;
+        height = orientation === 'horizontal' ? 2480 : 3508;
+      }
+
+      canvas.width = width;
+      canvas.height = height;
+
+      ctx.fillStyle = 'white';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const aspectRatio1 = selectedImages[0].width / selectedImages[0].height;
+      const aspectRatio2 = selectedImages[1].width / selectedImages[1].height;
+
+      if (orientation === 'horizontal') {
+        const imgHeight = canvas.height;
+        const imgWidth1 = imgHeight * aspectRatio1;
+        const imgWidth2 = imgHeight * aspectRatio2;
+        const totalWidth = imgWidth1 + imgWidth2;
+        const scale = canvas.width / totalWidth;
+
+        ctx.drawImage(selectedImages[0], 0, 0, imgWidth1 * scale, imgHeight);
+        ctx.drawImage(selectedImages[1], imgWidth1 * scale, 0, imgWidth2 * scale, imgHeight);
+      } else {
+        const imgWidth = canvas.width;
+        const imgHeight1 = imgWidth / aspectRatio1;
+        const imgHeight2 = imgWidth / aspectRatio2;
+        const totalHeight = imgHeight1 + imgHeight2;
+        const scale = canvas.height / totalHeight;
+
+        ctx.drawImage(selectedImages[0], 0, 0, imgWidth, imgHeight1 * scale);
+        ctx.drawImage(selectedImages[1], 0, imgHeight1 * scale, imgWidth, imgHeight2 * scale);
+      }
+
+      const textInputs = document.querySelectorAll('.text-input');
+      const fontSelects = document.querySelectorAll('.font-select');
+      const colorPickers = document.querySelectorAll('.color-picker');
+      const fontSizes = document.querySelectorAll('.font-size');
+
+      for (let i = 0; i < 2; i++) {
+        const text = textInputs[i].value;
+        const font = fontSelects[i].value;
+        const color = colorPickers[i].value;
+        const size = fontSizes[i].value;
+
+        ctx.font = `${size}px ${font}`;
+        ctx.fillStyle = color;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        
+        if (orientation === 'horizontal') {
+          ctx.fillText(text, width / 4 + (i * width / 2), height - 20);
+        } else {
+          ctx.fillText(text, width / 2, height / 2 + (i * height / 2) - 20);
+        }
+      }
+
+      if (showBlueLine) {
+        drawBlueLine(ctx, width, height, orientation);
+      }
+
+      resultDiv.innerHTML = '';
+      const resultImg = document.createElement('img');
+      resultImg.src = canvas.toDataURL('image/png');
+      resultImg.alt = "Generated 2-in-1 image";
+      resultImg.style.maxWidth = '100%';
+      resultImg.style.maxHeight = '100%';
+      resultImg.style.objectFit = 'contain';
+      resultDiv.appendChild(resultImg);
+
+      const shareButtonsDiv = document.createElement('div');
+      shareButtonsDiv.className = 'share-buttons';
+      shareButtonsDiv.innerHTML = `
+        <a href="#" onclick="shareImage('facebook')" class="share-button facebook">f</a>
+        <a href="#" onclick="shareImage('instagram')" class="share-button instagram">i</a>
+        <a href="#" onclick="shareImage('whatsapp')" class="share-button whatsapp">w</a>
+        <a href="#" onclick="shareImage('tiktok')" class="share-button tiktok">t</a>
+      `;
+      resultDiv.appendChild(shareButtonsDiv);
+
+      document.querySelectorAll('.download-button').forEach(btn => btn.style.display = 'inline-block');
+    }
+
+    function toggleBlueLine() {
+      showBlueLine = !showBlueLine;
+      combineImages();
+    }
+
+    function drawBlueLine(ctx, width, height, orientation) {
+      ctx.strokeStyle = 'blue';
+      ctx.lineWidth = 2;
+      if (orientation === 'horizontal') {
+        ctx.beginPath();
+        ctx.moveTo(width / 2, 0);
+        ctx.lineTo(width / 2, height);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(0, height / 2);
+        ctx.lineTo(width, height / 2);
+        ctx.stroke();
+      }
+    }
+
+    function downloadPDF() {
+      const img = document.querySelector('#result img');
+      if (!img) {
+        alert('Please combine the images first.');
+        return;
+      }
+
+      const { jsPDF } = window.jspdf;
+      const paperSize = document.getElementById('paperSize').value;
+
+      const pdf = new jsPDF({
+        orientation: orientation,
+        unit: 'mm',
+        format: paperSize
+      });
+
+      const imgWidth = pdf.internal.pageSize.getWidth();
+      const imgHeight = pdf.internal.pageSize.getHeight();
+
+      pdf.addImage(img.src, 'PNG', 0, 0, imgWidth, imgHeight);
+
+      if (showBlueLine) {
+        if (orientation === 'horizontal') {
+          pdf.line(imgWidth / 2, 0, imgWidth / 2, imgHeight);
+        } else {
+          pdf.line(0, imgHeight / 2, imgWidth, imgHeight / 2);
+        }
+      }
+
+      pdf.save('imagen_2x1.pdf');
+    }
+
+    function downloadImage(format) {
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      const img = document.querySelector('#result img');
+      
+      if (!img) {
+        alert('Please combine the images first.');
+        return;
+      }
+
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      
+      if (showBlueLine) {
+        drawBlueLine(ctx, canvas.width, canvas.height, orientation);
+      }
+
+      const link = document.createElement('a');
+      link.download = `imagen_2x1.${format}`;
+      link.href = canvas.toDataURL(`image/${format === 'jpg' ? 'jpeg' : format}`);
+      link.click();
+    }
+
+    function resetImages() {
+      selectedImages = [null, null];
+      
+      for (let i = 1; i <= 2; i++) {
+        const imageBox = document.getElementById(`image${i}`);
+        imageBox.innerHTML = `<span>Select or Drag Image ${i}</span>`;
+      }
+      
+      document.querySelectorAll('.text-input').forEach(input => {
+        input.value = '';
+      });
+      
+      const resultDiv = document.getElementById('result');
+      resultDiv.innerHTML = '<p>Please select both images first.</p>';
+      
+      document.querySelectorAll('.download-button').forEach(btn => btn.style.display = 'none');
+    }
+
+    function shareImage(platform) {
+      const shareUrl = 'https://websim.ai/p/x53o9dypuk0gck25nitk';
+
+      switch (platform) {
+        case 'facebook':
+          window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`, '_blank');
+          break;
+        case 'instagram':
+          alert('To share on Instagram, visit ' + shareUrl + ' and follow the sharing instructions there.');
+          break;
+        case 'whatsapp':
+          window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(shareUrl)}`, '_blank');
+          break;
+        case 'tiktok':
+          alert('To share on TikTok, visit ' + shareUrl + ' and follow the sharing instructions there.');
+          break;
+      }
+    }
+
+    document.querySelectorAll('.text-input, .font-select, .color-picker, .font-size').forEach(el => {
+      el.addEventListener('input', debouncedCombineImages);
+    });
+  </script>
+</body>
+</html>
